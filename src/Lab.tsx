@@ -130,6 +130,34 @@ function dla(seed: number, tone: [number, number, number]): Sim {
   };
 }
 
+type Params = { algo: Algo; seed: number; preset: keyof typeof presets; agents: number; sense: number; tone: keyof typeof INK };
+function make(q: Params): Sim {
+  const t = INK[q.tone];
+  const [f, k] = presets[q.preset];
+  return q.algo === "reaction" ? reaction(q.seed, f, k, t) : q.algo === "physarum" ? physarum(q.seed, q.agents, q.sense, t) : dla(q.seed, t);
+}
+const warm = { reaction: 600, physarum: 260, dla: 120 };
+
+// Headless run: coverage of paper, edge density (structure), and a combined score
+// that prefers composed sheets: about a third covered, with plenty of fine structure.
+function scoreRun(q: Params) {
+  const s = make(q);
+  s.step(warm[q.algo]);
+  const img = new ImageData(W, H);
+  s.draw(img);
+  let cov = 0, edges = 0;
+  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+    const a = img.data[(y * W + x) * 4 + 3] > 60, r = img.data[(y * W + x + 1) * 4 + 3] > 60, d = img.data[((y + 1) * W + x) * 4 + 3] > 60;
+    if (a) cov++;
+    if (a !== r || a !== d) edges++;
+  }
+  const coverage = cov / (W * H), edge = edges / (W * H);
+  const balance = 1 - Math.min(1, Math.abs(coverage - 0.33) / 0.33);
+  const structure = Math.min(1, edge / 0.12);
+  return { seed: q.seed, coverage, edge, score: balance * 0.5 + structure * 0.5 };
+}
+type Scored = ReturnType<typeof scoreRun>;
+
 export default function Lab() {
   const [algo, setAlgo] = useState<Algo>("reaction");
   const [seed, setSeed] = useState(42);
@@ -139,6 +167,8 @@ export default function Lab() {
   const [tone, setTone] = useState<keyof typeof INK>("moss");
   const [running, setRunning] = useState(true);
   const [nonce, setNonce] = useState(0);
+  const [scores, setScores] = useState<Scored[]>([]);
+  const [scoring, setScoring] = useState(false);
   const [copied, setCopied] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const sim = useRef<Sim | null>(null);
@@ -148,9 +178,7 @@ export default function Lab() {
   useEffect(() => {
     const c = cv.current!, g = c.getContext("2d")!;
     c.width = W; c.height = H;
-    const t = INK[tone];
-    const [f, k] = presets[preset];
-    const s = algo === "reaction" ? reaction(seed, f, k, t) : algo === "physarum" ? physarum(seed, agents, sense, t) : dla(seed, t);
+    const s = make({ algo, seed, preset, agents, sense, tone });
     sim.current = s;
     const img = g.createImageData(W, H);
     let raf = 0;
@@ -163,6 +191,16 @@ export default function Lab() {
     return () => cancelAnimationFrame(raf);
   }, [algo, seed, preset, agents, sense, tone, nonce]);
 
+  const scoreBatch = async () => {
+    setScoring(true); setScores([]); setRunning(false);
+    const out: Scored[] = [];
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 20)); // yield so the UI stays responsive
+      out.push(scoreRun({ algo, seed: seed + i, preset, agents, sense, tone }));
+      setScores([...out].sort((a, b) => b.score - a.score));
+    }
+    setScoring(false); setRunning(true);
+  };
   const touch = (e: React.PointerEvent) => {
     if (e.buttons === 0 && e.type !== "pointerdown") return;
     const b = e.currentTarget.getBoundingClientRect();
@@ -203,6 +241,24 @@ export default function Lab() {
         <button className={cls + " mono mt-2 w-full"} onClick={() => { navigator.clipboard?.writeText(record); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
           {copied ? "Copied" : "Copy provenance"}
         </button>
+        <button className={cls + " mono mt-2 w-full"} disabled={scoring} onClick={scoreBatch}>
+          {scoring ? "Scoring…" : `Score 8 seeds from ${seed}`}
+        </button>
+        {scores.length > 0 && (
+          <ol className="mono mt-3 space-y-1">
+            {scores.map((r, i) => (
+              <li key={r.seed}>
+                <button onClick={() => setSeed(r.seed)} className={`flex w-full items-center gap-2 border px-2 py-1 text-left hover:bg-bench-2 ${r.seed === seed ? "border-[#eee]" : "border-line"}`} title={`coverage ${(r.coverage * 100).toFixed(0)}% · edge ${(r.edge * 100).toFixed(1)}%`}>
+                  <span className="w-4 text-[#6f6a5e]">{i + 1}</span>
+                  <span className="text-[#e9e2d0]">Seed {r.seed}</span>
+                  <span className="ml-auto h-1.5 bg-moss" style={{ width: `${r.score * 60}px` }} />
+                  <span className="w-9 text-right text-[#9d9686]">{r.score.toFixed(2)}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="mt-2 text-xs text-[#6f6a5e]">Score prefers about a third of the paper covered and abundant fine structure. A heuristic for comparing seeds, not a verdict on beauty.</p>
         <p className="mono mt-4 break-all text-[#6f6a5e]">{record}</p>
       </div>
       <div className="flex min-h-[420px] items-center justify-center p-4 md:p-6">
