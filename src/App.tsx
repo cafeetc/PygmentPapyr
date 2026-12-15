@@ -94,7 +94,7 @@ function Oracle() {
 
 export default function App() {
   const [ws, setWs] = useState<Workspace>("genesis");
-  const [exhibit, setExhibit] = useState(false);
+  const [exhibit, setExhibit] = useState(true);
   const sim = ws === "genesis" || ws === "alchemy" || ws === "observation";
   const cur = workspaces.find((w) => w.id === ws)!;
 

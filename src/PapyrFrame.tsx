@@ -11,7 +11,7 @@ export const tabGroups: Partial<Record<Workspace, string[]>> = {
 const embedCss = `
 #consoleDock>header{display:none!important}
 #consoleDock #scummMenu{display:flex!important;padding:6px 10px;border-bottom:1px solid #42423e}
-#consoleDock #consoleControls{display:block!important;max-height:min(34dvh,320px)}
+#consoleDock #consoleControls{display:block!important;max-height:var(--ctrl-max,240px)}
 `;
 
 type Doc = { win: Window & { sizeDock?: () => void }; doc: Document };
@@ -60,6 +60,26 @@ export function usePapyr(active: Workspace) {
     if (!cur || cur.hidden) btns.find((b) => !b.hidden)?.click();
     d.win.sizeDock?.();
   }, [active, ready, get]);
+
+  // Keep the sheet at least 2/3 of the screen height: the dock gets whatever is left.
+  const fit = useCallback(() => {
+    const d = get();
+    const nav = d?.doc.getElementById("scummMenu");
+    if (!d || !frame.current) return;
+    const H = frame.current.clientHeight;
+    const navH = nav?.offsetHeight || 46;
+    const max = Math.max(72, H - (window.innerHeight * 2) / 3 - 24 - navH - 2);
+    d.doc.documentElement.style.setProperty("--ctrl-max", `${Math.floor(max)}px`);
+    d.win.sizeDock?.();
+  }, [get]);
+  useEffect(() => {
+    if (!ready) return;
+    fit();
+    window.addEventListener("resize", fit);
+    const ro = new ResizeObserver(fit);
+    if (frame.current) ro.observe(frame.current);
+    return () => { window.removeEventListener("resize", fit); ro.disconnect(); };
+  }, [ready, fit, active]);
 
   // Mirror the console's live readouts into the top menu.
   useEffect(() => {
