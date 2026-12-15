@@ -1,1 +1,10 @@
-{}
+{
+  "description": "Create evolving generative art by shaping a digital ecosystem where microscopic life grows, adapts, and leaves a lasting visual history.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
