@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Archive from "./Archive";
 import Atlas from "./Atlas";
 import Terminal from "./Terminal";
+import { usePapyr } from "./PapyrFrame";
 import {
   colorRoles, materials, oracleDomains, progression, statusLabel, workspaces, type Workspace,
 } from "./content";
@@ -23,9 +24,14 @@ function Wordmark({ small }: { small?: boolean }) {
   );
 }
 
-function Sheet({ children }: { children: React.ReactNode }) {
-  return <div className="h-full w-full">{children}</div>;
+function TopBtn({ children, active, ...r }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
+  return (
+    <button {...r} className={`shrink-0 border px-2.5 py-1.5 ${active ? "border-[#eee] bg-[#d8d1c2] text-[#252521]" : "border-line text-[#cfc8b5] hover:bg-bench-2"}`}>
+      {children}
+    </button>
+  );
 }
+
 
 function LivingImage() {
   const props = ["Light and darkness", "Motion", "Contrast", "Edges", "Contained shapes", "Repeated movement", "Visual obstructions", "Environmental consistency"];
@@ -99,35 +105,54 @@ export default function App() {
     return () => window.removeEventListener("keydown", k);
   }, [exhibit]);
 
+  const papyr = usePapyr(ws);
   const iframe = (
-    <iframe title="Pygment Papyr living sheet" src="/papyr.html" className="h-full w-full border-0 bg-bench" />
+    <iframe ref={papyr.frame} onLoad={papyr.onLoad} title="Pygment Papyr living sheet" src="/papyr.html" className="h-full w-full border-0 bg-bench" />
   );
 
-  if (exhibit) {
-    return (
-      <div className="fixed inset-0 z-50 bg-bench">
-        {iframe}
+  useEffect(() => {
+    if (papyr.ready) papyr.hideDock(exhibit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exhibit, papyr.ready]);
+
+  const stageClass = exhibit ? "fixed inset-0 z-50 bg-bench" : "absolute inset-0";
+  const frameBox = (
+    <div className={sim || exhibit ? stageClass : "hidden"}>
+      {iframe}
+      {exhibit && (
         <button onClick={() => setExhibit(false)} className="mono fixed right-3 top-3 border border-line bg-bench/80 px-3 py-2 text-[#cfc8b5] hover:bg-bench-2">
           Exit exhibition · Esc
         </button>
-      </div>
-    );
-  }
+      )}
+    </div>
+  );
 
   return (
     <div id="top" className="dark-grain min-h-screen">
-      <header className="flex h-14 items-center justify-between border-b border-line px-4 md:px-6">
+      <header className="flex min-h-14 flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-4 py-2 md:px-6">
         <Wordmark />
-        <nav className="mono flex items-center gap-4 text-[#9d9686]">
-          <a href="#medium" className="hidden hover:text-[#e9e2d0] md:inline">Medium</a>
-          <a href="#materials" className="hidden hover:text-[#e9e2d0] md:inline">Materials</a>
-          <a href="#map" className="hidden hover:text-[#e9e2d0] md:inline">Map</a>
-          <a href="#status" className="hidden hover:text-[#e9e2d0] md:inline">Status</a>
+        <div role="toolbar" aria-label="God Console" className="mono order-3 flex w-full items-center gap-1.5 overflow-x-auto md:order-none md:w-auto md:flex-1">
+          <span className="mr-1 shrink-0 text-[#8c867a]">God Console</span>
+          <TopBtn onClick={() => papyr.press("speed")} title="Cycle forward time speed">{papyr.t.speed}</TopBtn>
+          <TopBtn onClick={() => papyr.press("pause")} active={papyr.t.paused}>{papyr.t.paused ? "Resume" : "Pause"}</TopBtn>
+          <TopBtn onClick={() => papyr.press("step")}>Step</TopBtn>
+          <TopBtn onClick={() => papyr.press("reset")}>Reset</TopBtn>
+          <span className="mx-1 h-4 w-px shrink-0 bg-line" />
+          <TopBtn onClick={() => papyr.press("png")}>PNG</TopBtn>
+          <TopBtn onClick={() => papyr.press("json")}>JSON</TopBtn>
+          <TopBtn onClick={() => papyr.press("jsonGzip")} title="Full state, compressed">JSON.GZ</TopBtn>
+          <span className="ml-2 hidden shrink-0 truncate text-[#7c776b] lg:inline" role="status">{papyr.t.status || papyr.t.pressure}</span>
+        </div>
+        <nav className="mono ml-auto flex items-center gap-4 text-[#9d9686]">
+          <a href="#medium" className="hidden hover:text-[#e9e2d0] xl:inline">Medium</a>
+          <a href="#materials" className="hidden hover:text-[#e9e2d0] xl:inline">Materials</a>
+          <a href="#map" className="hidden hover:text-[#e9e2d0] xl:inline">Map</a>
+          <a href="#status" className="hidden hover:text-[#e9e2d0] xl:inline">Status</a>
           <button onClick={() => setExhibit(true)} className="border border-line px-3 py-1.5 text-[#e9e2d0] hover:bg-bench-2">Exhibition</button>
         </nav>
       </header>
 
-      <section aria-label="Instrument" className="flex h-[calc(100dvh-3.5rem)] min-h-[520px] flex-col md:flex-row">
+      <section aria-label="Instrument" className="flex h-[calc(100dvh-5.5rem)] min-h-[520px] md:h-[calc(100dvh-3.5rem)] flex-col md:flex-row">
         <nav role="tablist" aria-label="Workspaces"
           className="flex shrink-0 overflow-x-auto border-b border-line md:w-52 md:flex-col md:border-b-0 md:border-r">
           {workspaces.map((w) => (
@@ -146,7 +171,7 @@ export default function App() {
         </nav>
 
         <div className="relative min-h-0 flex-1" role="tabpanel">
-          {sim && <Sheet>{iframe}</Sheet>}
+          {frameBox}
           {ws === "living" && <LivingImage />}
           {ws === "terminal" && <div className="h-full overflow-auto p-3 md:p-8"><Terminal /></div>}
           {ws === "oracle" && <Oracle />}
