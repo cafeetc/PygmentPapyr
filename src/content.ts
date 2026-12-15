@@ -1,10 +1,11 @@
 export type Workspace =
-  | "genesis" | "alchemy" | "observation" | "living" | "terminal" | "oracle" | "archive";
+  | "genesis" | "alchemy" | "observation" | "living" | "lab" | "terminal" | "oracle" | "archive";
 
 export const workspaces: { id: Workspace; label: string; glyph: string; verb: string; status: Status }[] = [
   { id: "genesis", label: "Genesis", glyph: "·", verb: "Initiate and influence emergence", status: "working" },
   { id: "alchemy", label: "Alchemy", glyph: "∴", verb: "Materials and conditions", status: "working" },
   { id: "observation", label: "Observation", glyph: "◯", verb: "Magnify and inspect", status: "working" },
+  { id: "lab", label: "Lab", glyph: "⚗", verb: "Reaction, agents, aggregation", status: "prototype" },
   { id: "living", label: "Living Image", glyph: "▨", verb: "Ecosystems inside footage", status: "research" },
   { id: "terminal", label: "Terminal", glyph: "¶", verb: "Procedural literary ecology", status: "prototype" },
   { id: "oracle", label: "Oracle", glyph: "☉", verb: "Principles, rules, references", status: "prototype" },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Archive from "./Archive";
 import Atlas from "./Atlas";
+import Lab from "./Lab";
 import Terminal from "./Terminal";
 import { usePapyr } from "./PapyrFrame";
 import {
@@ -174,6 +175,7 @@ export default function App() {
           {frameBox}
           {ws === "living" && <LivingImage />}
           {ws === "terminal" && <div className="h-full overflow-auto p-3 md:p-8"><Terminal /></div>}
+          {ws === "lab" && <Lab />}
           {ws === "oracle" && <Oracle />}
           {ws === "archive" && <Archive />}
           {sim && (
